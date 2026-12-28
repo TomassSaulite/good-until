@@ -1,0 +1,84 @@
+# good-until
+
+Show a shop's status and find out when the cached answer expires.
+
+```sh
+npm install good-until
+```
+
+Save this as `shop.mjs` and run `node shop.mjs`.
+
+```js
+import { goodUntil, maxAge } from "good-until";
+
+const opens = new Date("2026-12-28T09:00:00Z");
+const closes = new Date("2026-12-28T17:00:00Z");
+const at = new Date("2026-12-28T16:30:00Z");
+
+const label = (now) =>
+  now.isBefore(opens)
+    ? "Closed"
+    : now.isBefore(closes)
+      ? "Open until 17:00"
+      : "Closed";
+
+const status = goodUntil(label, { at });
+console.log(status.value); // Open until 17:00
+console.log(status.until?.toISOString()); // 2026-12-28T17:00:00.000Z
+console.log(maxAge(status, { at, cap: 3600 })); // 1800
+```
+
+Omit `at` for live time. This example uses one fixed day in UTC.
+
+**The promise** is that `until` is never later than the next change. It may be earlier, costing an extra refresh. A null deadline means no further change from time alone. This assumes a synchronous, deterministic function using only the supplied clock and fixed data, with time moving forward. Recompute when inputs or the system clock change. Never read the real clock, use randomness or perform side effects inside the function. In Node with `NODE_ENV=development`, a best-effort source check warns about direct Date.now() and zero-argument new Date() calls. It can miss indirect calls or flag comments.
+
+## Live labels
+
+```js
+import { watch } from "good-until";
+
+const posted = Date.now();
+const stop = watch(
+  (now) => now.since(posted, "minute") + " minutes ago",
+  (value) => {
+    document.querySelector("#age").textContent = value;
+  },
+);
+// Call stop() when the element is removed.
+```
+
+`watch(fn, onChange, { maxSkips, equals })` emits the initial value immediately and then only changed values. It keeps at most one timer, splits long waits and reads the real clock on waking. Timers may run late during sleep or browser throttling. Restart the watcher to handle a clock reset immediately.
+
+## Clock and options
+
+`goodUntil(fn, { at, maxSkips, equals })` returns `{ value, until: Date | null }`. All times are Dates or integer epoch milliseconds. Each method records the next possible change to its answer.
+
+| Method                         | Answer                                                       |
+| ------------------------------ | ------------------------------------------------------------ |
+| isBefore(t), isAfter(t)        | Strict comparisons. After becomes true at t + 1 ms.          |
+| isBetween(start, end)          | Includes start, excludes end.                                |
+| since(t, unit), until(t, unit) | Floor of elapsed or remaining duration, including negatives. |
+| date(zone)                     | Local ISO calendar date, e.g. 2026-12-28                     |
+| hour(zone)                     | Local hour, 0 to 23                                          |
+| weekday(zone)                  | Sunday 0 through Saturday 6                                  |
+
+Units are millisecond, second, minute, hour, day and week, singular or plural. A day here is always 24 hours. Calendar methods require an explicit zone such as `Europe/Riga` and use the runtime's Intl time-zone data. The boundary search assumes at most one offset transition in a local day. Use modern browsers or Node with full Intl and longOffset support. ESM only, with TypeScript declarations and zero runtime dependencies.
+
+At the earliest boundary the library tries the function again. If the result still equals the initial value it continues, up to 100 extra calls by default. Set `maxSkips: 0` for expensive functions. The default comparison is Object.is. For fresh objects pass an equivalence function such as `equals: (a, b) => a.label === b.label` covering all observable fields. Skipping reduces updates but can do the same computation up front.
+
+## Caching
+
+`maxAge(result, { at, cap })` returns remaining whole seconds rounded down, clamped to zero and limited by an optional cap in seconds. It defaults to the current time. A null deadline without a cap returns Infinity. Always set a finite cap for HTTP.
+
+```js
+const seconds = maxAge(goodUntil(label), { cap: 3600 });
+response.setHeader("Cache-Control", "public, max-age=" + seconds);
+```
+
+Only share public responses. To spread simultaneous expirations, subtract a small random number of seconds and clamp at zero. For hydration, pass the server's epoch milliseconds as `at` on the first client render, then start a live watcher.
+
+## Development
+
+Run `npm ci`, `npm run build` and `npm test`. Serve the repository root with a static HTTP server and open `/demo/` to compare update counts. The browser test runs with `node browser.mjs` using Edge locally or Chrome in CI.
+
+MIT

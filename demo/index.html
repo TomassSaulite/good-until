@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>good-until • Live comparison</title>
+  <style>
+    body {
+      background: #f7f6f0;
+      color: #153332;
+      font: 18px system-ui;
+      margin: 12vh auto;
+      padding: 0 6%;
+      max-width: 900px;
+    }
+    h1 {
+      font-size: clamp(44px, 9vw, 92px);
+      letter-spacing: -0.07em;
+      margin: 0;
+    }
+    main {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 18px;
+      margin: 42px 0;
+    }
+    article {
+      background: white;
+      border-radius: 20px;
+      padding: 32px;
+    }
+    article + article {
+      background: #124842;
+      color: #bff7d7;
+    }
+    h2 {
+      font-size: 17px;
+      font-weight: 500;
+      margin: 0;
+    }
+    strong {
+      font-size: 32px;
+      display: block;
+      margin: 32px 0;
+    }
+    b {
+      font-variant-numeric: tabular-nums;
+    }
+    button {
+      color: inherit;
+      background: transparent;
+      border: 1px solid;
+      border-radius: 30px;
+      font: inherit;
+      padding: 10px 24px;
+      cursor: pointer;
+    }
+  </style>
+  <h1>good-until</h1>
+  <p>
+    One label changes every five seconds. Count how often each approach writes
+    to the page.
+  </p>
+  <main>
+    <article>
+      <h2>Polling every second</h2>
+      <strong>…</strong><b>0</b> updates
+    </article>
+    <article>
+      <h2>good-until</h2>
+      <strong>…</strong><b>0</b> updates
+    </article>
+  </main>
+  <button>Restart comparison</button>
+  <script type="module">
+    import { watch } from "../dist/index.js";
+    let cancel, timer;
+    function start() {
+      cancel?.();
+      clearInterval(timer);
+      const origin = Date.now();
+      const label = (seconds) => Math.floor(seconds / 5) * 5 + "s ago";
+      const [poll, smart] = Array.from(
+        document.querySelectorAll("article"),
+        (card) => {
+          let count = 0;
+          return (value) => {
+            card.querySelector("strong").textContent = value;
+            card.querySelector("b").textContent = ++count;
+          };
+        },
+      );
+      const refresh = () => poll(label((Date.now() - origin) / 1000));
+      refresh();
+      timer = setInterval(refresh, 1000);
+      cancel = watch((now) => label(now.since(origin, "second")), smart);
+    }
+    document.querySelector("button").onclick = start;
+    start();
+  </script>
+</html>
