@@ -1,6 +1,6 @@
 {
   "name": "good-until",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Compute a time-dependent value and its next safe refresh deadline.",
   "repository": "github:TomassSaulite/good-until",
   "license": "MIT",
@@ -9,6 +9,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "default": "./dist/react.js"
     }
   },
   "main": "./dist/index.js",
@@ -22,9 +26,21 @@
     "prepack": "npm run build"
   },
   "devDependencies": {
+    "@types/react": "^19.3.4",
+    "jsdom": "^31.3.0",
     "playwright-core": "^1.66.1",
     "prettier": "^3.10.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "^5.9.3",
     "vitest": "^4.1.12"
+  },
+  "peerDependencies": {
+    "react": "^18.0.0 || ^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
   }
 }

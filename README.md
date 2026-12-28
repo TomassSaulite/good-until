@@ -32,6 +32,26 @@ Omit `at` for live time. This example uses one fixed day in UTC.
 
 **The promise** is that `until` is never later than the next change. It may be earlier, costing an extra refresh. A null deadline means no further change from time alone. This assumes a synchronous, deterministic function using only the supplied clock and fixed data, with time moving forward. Recompute when inputs or the system clock change. Never read the real clock, use randomness or perform side effects inside the function. In Node with `NODE_ENV=development`, a best-effort source check warns about direct Date.now() and zero-argument new Date() calls. It can miss indirect calls or flag comments.
 
+## React
+
+In a React 18 or 19 app, import the hook from `good-until/react`. React is an optional peer dependency. Core imports work without it.
+
+```jsx
+"use client";
+import { useGoodUntil } from "good-until/react";
+
+export function PostedAgo({ postedAt, serverTime }) {
+  const minutes = useGoodUntil((now) => now.since(postedAt, "minute"), {
+    at: serverTime,
+  });
+  return <span>{minutes === 0 ? "Just now" : minutes + " min ago"}</span>;
+}
+```
+
+Pass epoch milliseconds for `postedAt`. For server rendering, pass the same `serverTime` timestamp to the server and hydrating client. The hook switches to live time after mount. Omit it for client-only rendering.
+
+`useGoodUntil(fn, options?)` returns the value directly. Inline functions are fine. Changing props recalculates the label during render. The hook schedules one timer per mounted instance with a finite deadline and cleans it up on unmount. The core `maxSkips` and `equals` options control lookahead. A conservative deadline can cause an extra render, and object identity is not preserved across renders.
+
 ## Live labels
 
 ```js
