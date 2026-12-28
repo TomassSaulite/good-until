@@ -22,3 +22,36 @@ jobs:
       - run: node browser.mjs
       - run: npm pack --dry-run
 
+  cache:
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm pack
+      - name: Test packed helpers in Next.js and Redis
+        run: |
+          mkdir -p fixture/app/api/shop
+          cp integration.mjs fixture/
+          cd fixture
+          npm init -y
+          npm install ../good-until-*.tgz next@16 react@19 react-dom@19 redis@6
+          cat > app/api/shop/route.js <<'JS'
+          import { goodUntil } from "good-until";
+          import { jsonResponse } from "good-until/next";
+          export function GET() {
+            return jsonResponse(goodUntil(() => "Open"), { cap: 60 });
+          }
+          JS
+          ./node_modules/.bin/next dev --webpack -H 127.0.0.1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3000/api/shop
+          node integration.mjs

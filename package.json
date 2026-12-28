@@ -1,6 +1,6 @@
 {
   "name": "good-until",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Compute a time-dependent value and its next safe refresh deadline.",
   "repository": "github:TomassSaulite/good-until",
   "license": "MIT",
@@ -21,6 +21,14 @@
     "./svelte": {
       "types": "./dist/svelte.d.ts",
       "default": "./dist/svelte.js"
+    },
+    "./next": {
+      "types": "./dist/next.d.ts",
+      "default": "./dist/next.js"
+    },
+    "./redis": {
+      "types": "./dist/redis.d.ts",
+      "default": "./dist/redis.js"
     }
   },
   "main": "./dist/index.js",

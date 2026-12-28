@@ -140,10 +140,45 @@ response.setHeader("Cache-Control", "public, max-age=" + seconds);
 
 Only share public responses. To spread simultaneous expirations, subtract a small random number of seconds and clamp at zero. For hydration, pass the server's epoch milliseconds as `at` on the first client render, then start a live watcher.
 
+## Next.js
+
+Return a JSON response from a dynamic App Router Route Handler. For example, in `app/api/shop/route.js`:
+
+```js
+import { goodUntil } from "good-until";
+import { jsonResponse } from "good-until/next";
+
+export function GET() {
+  const closes = new Date("2026-12-28T17:00:00Z");
+  const status = goodUntil((now) => (now.isBefore(closes) ? "Open" : "Closed"));
+  return jsonResponse(status, { cap: 60, shared: true });
+}
+```
+
+`jsonResponse` returns a Web Response with the value as JSON. For custom responses or Pages API routes, use `cacheHeaders(result, options)` to get a plain object containing Cache-Control. The default is private browser caching. Only set `shared: true` for public data common to all visitors. This sets s-maxage for shared caches and max-age=0 for browsers. Less than one whole second remaining produces no-store.
+
+These helpers control HTTP freshness only. Keep the route dynamic, avoid additional stale caching layers and verify headers on your hosting platform. They do not configure Next.js ISR, the Data Cache or client navigation caches.
+
+## Redis
+
+Use a connected node-redis client and Redis 6.2 or newer. Use a dedicated key for each distinct set of inputs.
+
+```js
+import { goodUntil } from "good-until";
+import { setUntil } from "good-until/redis";
+
+export async function cacheShop(client, shopId, closes) {
+  const status = goodUntil((now) => (now.isBefore(closes) ? "Open" : "Closed"));
+  return setUntil(client, "shop:" + shopId, status, { cap: 300 });
+}
+```
+
+The default encoding is JSON. Parse hits with JSON.parse or supply a `serialize(value)` function returning a string. For other clients, `redisCommand(key, result, options)` returns a command array. SET uses PXAT with an absolute millisecond deadline so network delay does not extend it. Keep application and Redis clocks synchronized. An already expired result or zero cap issues DEL to remove the previous entry. `setUntil` returns true for SET and false for DEL after the command completes. Client errors propagate. Coordinate concurrent writers separately.
+
+Both integrations use a nonnegative integer `cap` in seconds, defaulting to 3600 even when the value never changes. Compute results with the live clock, and invalidate cached data when non-time inputs change.
+
 ## Development
 
 Run `npm ci`, `npm run build` and `npm test`. Serve the repository root with a static HTTP server and open `/demo/` to compare update counts. The browser test runs with `node browser.mjs` using Edge locally or Chrome in CI.
 
 MIT
-
-
