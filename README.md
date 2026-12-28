@@ -177,6 +177,36 @@ The default encoding is JSON. Parse hits with JSON.parse or supply a `serialize(
 
 Both integrations use a nonnegative integer `cap` in seconds, defaulting to 3600 even when the value never changes. Compute results with the live clock, and invalidate cached data when non-time inputs change.
 
+## ESLint
+
+With ESLint 9 or 10, add the plugin to your flat config in `eslint.config.mjs`. Install ESLint as a dev dependency if needed. The plugin ships with good-until.
+
+```js
+import goodUntil from "good-until/eslint";
+
+export default [
+  {
+    plugins: { "good-until": goodUntil },
+    rules: { "good-until/no-real-time": "error" },
+  },
+];
+```
+
+The rule reports each direct `Date.now()` or zero-argument `new Date()` inside a tracked callback. Both bypass the supplied clock, which can make a cached answer outlive its actual deadline.
+
+```js
+import { goodUntil } from "good-until";
+
+const closes = new Date("2026-12-28T17:00:00Z");
+goodUntil(() => Date.now() < +closes); // error
+goodUntil(() => new Date() < closes); // error
+goodUntil((now) => now.isBefore(closes)); // OK
+```
+
+It recognizes named and namespace ESM imports from good-until and its React, Vue and Svelte entry points, including aliased imports. It checks the first argument of goodUntil, watch, useGoodUntil and goodUntilStore. It also recognizes an unbound global goodUntil. Inline functions and directly referenced local function declarations or function initializers are supported. For TypeScript, enable the rule alongside your existing TypeScript parser.
+
+The check is lexical. It includes nested function bodies, skips shadowed Date bindings, and does not follow helper calls, imported callbacks or aliases of Date.now. There is no automatic fix because the correct tracked operation depends on the label.
+
 ## Development
 
 Run `npm ci`, `npm run build` and `npm test`. Serve the repository root with a static HTTP server and open `/demo/` to compare update counts. The browser test runs with `node browser.mjs` using Edge locally or Chrome in CI.

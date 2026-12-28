@@ -17,7 +17,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - if: matrix.node == 22
-        run: npm install --no-save react@18 react-dom@18
+        run: npm install --no-save react@18 react-dom@18 eslint@9
       - run: npm test
       - run: node browser.mjs
       - run: npm pack --dry-run
@@ -58,4 +58,5 @@ jobs:
           trap 'kill "$server"' EXIT
           curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3000/api/shop
           node integration.mjs
+
 
