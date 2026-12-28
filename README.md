@@ -52,6 +52,49 @@ Pass epoch milliseconds for `postedAt`. For server rendering, pass the same `ser
 
 `useGoodUntil(fn, options?)` returns the value directly. Inline functions are fine. Changing props recalculates the label during render. The hook schedules one timer per mounted instance with a finite deadline and cleans it up on unmount. The core `maxSkips` and `equals` options control lookahead. A conservative deadline can cause an extra render, and object identity is not preserved across renders.
 
+## Vue
+
+In Vue 3.3+, call `useGoodUntil` during component setup. It returns a read-only computed ref. The template unwraps it automatically.
+
+```vue
+<script setup>
+import { useGoodUntil } from "good-until/vue";
+
+const props = defineProps({ postedAt: Number, serverTime: Number });
+const minutes = useGoodUntil((now) => now.since(props.postedAt, "minute"), {
+  at: props.serverTime,
+});
+</script>
+
+<template>
+  <span>{{ minutes }} min ago</span>
+</template>
+```
+
+Read reactive props or refs inside the callback so Vue can reschedule when they change. Unmounting clears the timer.
+
+## Svelte
+
+In Svelte 5, `goodUntilStore` returns a readable store. Use `$derived` to replace the store when a prop changes. Capture the prop inside the derived expression so that each callback uses a fixed timestamp.
+
+```svelte
+<script>
+  import { goodUntilStore } from "good-until/svelte";
+
+  let { postedAt } = $props();
+  function ageStore(start) {
+    return goodUntilStore(now => now.since(start, "minute"));
+  }
+  const minutes = $derived(ageStore(postedAt));
+</script>
+
+<span>{$minutes} min ago</span>
+```
+
+Subscribers share one browser timer. The last unsubscribe stops it. Outside a component, call the function returned by `store.subscribe(callback)` to unsubscribe.
+
+Both adapters accept `maxSkips`, `equals` and an optional initial `at`. Use epoch milliseconds for the examples. For SSR, pass the same server timestamp to both renders. The client switches to live time after mount (Vue) or the first subscription microtask (Svelte). No timers run during server rendering. Frameworks are optional peers, so install only the framework you use.
+
 ## Live labels
 
 ```js
@@ -102,3 +145,5 @@ Only share public responses. To spread simultaneous expirations, subtract a smal
 Run `npm ci`, `npm run build` and `npm test`. Serve the repository root with a static HTTP server and open `/demo/` to compare update counts. The browser test runs with `node browser.mjs` using Edge locally or Chrome in CI.
 
 MIT
+
+
