@@ -9,8 +9,8 @@ jobs:
       matrix:
         node: [22, 24]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: ${{ matrix.node }}
           cache: npm
@@ -30,8 +30,8 @@ jobs:
         ports:
           - 6379:6379
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
       - run: npm ci
@@ -42,16 +42,20 @@ jobs:
           cp integration.mjs fixture/
           cd fixture
           npm init -y
+          npm pkg set type=module
           npm install ../good-until-*.tgz next@16 react@19 react-dom@19 redis@6
           cat > app/api/shop/route.js <<'JS'
           import { goodUntil } from "good-until";
           import { jsonResponse } from "good-until/next";
+          export const dynamic = 'force-dynamic';
           export function GET() {
             return jsonResponse(goodUntil(() => "Open"), { cap: 60 });
           }
           JS
-          ./node_modules/.bin/next dev --webpack -H 127.0.0.1 &
+          ./node_modules/.bin/next build --webpack
+          ./node_modules/.bin/next start -H 127.0.0.1 &
           server=$!
           trap 'kill "$server"' EXIT
           curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3000/api/shop
           node integration.mjs
+
