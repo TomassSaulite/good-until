@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="240" viewBox="0 0 1120 240" role="img" aria-labelledby="title description">
+  <title id="title">good-until</title>
+  <desc id="description">At 16:30 the shop is open. The next refresh is at 17:00, when it closes.</desc>
+  <defs>
+    <pattern id="grid" width="21" height="21" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.3" fill="#85cbb6" opacity=".19"/>
+    </pattern>
+    <pattern id="ticks" width="32" height="24" patternUnits="userSpaceOnUse">
+      <path d="M1 4v16" stroke="#698c86" stroke-width="2"/>
+    </pattern>
+  </defs>
+  <rect width="1120" height="240" rx="20" fill="#122c2e"/>
+  <rect x="453" width="645" height="240" fill="url(#grid)"/>
+  <g font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace">
+    <rect x="44" y="71" width="47" height="47" rx="11" fill="#98f1cf"/>
+    <g fill="none" stroke="#122c2e" stroke-width="3.5" stroke-linecap="round">
+      <circle cx="67.5" cy="94.5" r="15"/>
+      <path d="M67.5 85.5v9l6 4"/>
+    </g>
+    <text x="109" y="110" font-size="47" font-weight="700" letter-spacing="-2" fill="#f3faf6">good-until</text>
+    <text x="46" y="163" font-size="22" fill="#a5dccc">A value and its refresh time</text>
+    <rect x="524" y="33" width="554" height="174" rx="14" fill="#0b2022" stroke="#355556"/>
+    <g text-anchor="middle" font-weight="700" font-size="24">
+      <text x="609" y="85" fill="#98f1cf">Open</text>
+      <text x="993" y="85" fill="#ffb69b">Closed</text>
+    </g>
+    <rect x="625" y="96" width="353" height="24" fill="url(#ticks)" transform="translate(0 11)"/>
+    <path d="M609 119H993" stroke="#98f1cf" stroke-width="4"/>
+    <circle cx="609" cy="119" r="9" stroke="#0b2022" stroke-width="3" fill="#98f1cf"/>
+    <path d="M993 107l12 12-12 12-12-12Z" stroke="#0b2022" stroke-width="3" fill="#ffb69b"/>
+    <g text-anchor="middle" fill="#f3faf6" font-size="22">
+      <text x="609" y="167">16:30</text>
+      <text x="801" y="167" fill="#a5dccc" font-size="20">30 min</text>
+      <text x="993" y="167">17:00</text>
+    </g>
+  </g>
+</svg>

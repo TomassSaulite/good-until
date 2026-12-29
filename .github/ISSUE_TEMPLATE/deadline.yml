@@ -1,0 +1,37 @@
+name: Unexpected refresh deadline
+description: Report a wrong value, stale label or cache expiration.
+title: "[Deadline] "
+body:
+  - type: markdown
+    attributes:
+      value: Use a fixed timestamp and synthetic data. Remove private keys, URLs and customer data.
+  - type: textarea
+    id: example
+    attributes:
+      label: Minimal reproduction
+      description: Include the callback, a fixed at value, any options and the time zone if relevant.
+      render: js
+      placeholder: |
+        import { goodUntil } from "good-until";
+        const at = Date.parse("2026-12-28T16:30:00Z");
+        const end = Date.parse("2026-12-28T17:00:00Z");
+        console.log(goodUntil(now => now.isBefore(end), { at }));
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: Actual value and deadline
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should happen and when?
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Package, Node or browser, and framework versions
