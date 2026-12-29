@@ -1,102 +1,121 @@
 <!doctype html>
 <html lang="en">
-  <meta charset="utf-8" /><meta
-    name="viewport"
-    content="width=device-width,initial-scale=1"
-  />
-  <title>good-until • Live comparison</title>
-  <style>
-    body {
-      background: #f7f6f0;
-      color: #153332;
-      font: 18px system-ui;
-      margin: 12vh auto;
-      padding: 0 6%;
-      max-width: 900px;
-    }
-    h1 {
-      font-size: clamp(44px, 9vw, 92px);
-      letter-spacing: -0.07em;
-      margin: 0;
-    }
-    main {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-      gap: 18px;
-      margin: 42px 0;
-    }
-    article {
-      background: white;
-      border-radius: 20px;
-      padding: 32px;
-    }
-    article + article {
-      background: #124842;
-      color: #bff7d7;
-    }
-    h2 {
-      font-size: 17px;
-      font-weight: 500;
-      margin: 0;
-    }
-    strong {
-      font-size: 32px;
-      display: block;
-      margin: 32px 0;
-    }
-    b {
-      font-variant-numeric: tabular-nums;
-    }
-    button {
-      color: inherit;
-      background: transparent;
-      border: 1px solid;
-      border-radius: 30px;
-      font: inherit;
-      padding: 10px 24px;
-      cursor: pointer;
-    }
-  </style>
-  <h1>good-until</h1>
-  <p>
-    One label changes every five seconds. Count how often each approach writes
-    to the page.
-  </p>
-  <main>
-    <article>
-      <h2>Polling every second</h2>
-      <strong>…</strong><b>0</b> updates
-    </article>
-    <article>
-      <h2>good-until</h2>
-      <strong>…</strong><b>0</b> updates
-    </article>
-  </main>
-  <button>Restart comparison</button>
-  <script type="module">
-    import { watch } from "../dist/index.js";
-    let cancel, timer;
-    function start() {
-      cancel?.();
-      clearInterval(timer);
-      const origin = Date.now();
-      const label = (seconds) => Math.floor(seconds / 5) * 5 + "s ago";
-      const [poll, smart] = Array.from(
-        document.querySelectorAll("article"),
-        (card) => {
-          let count = 0;
-          return (value) => {
-            card.querySelector("strong").textContent = value;
-            card.querySelector("b").textContent = ++count;
-          };
-        },
-      );
-      const refresh = () => poll(label((Date.now() - origin) / 1000));
-      refresh();
-      timer = setInterval(refresh, 1000);
-      cancel = watch((now) => label(now.since(origin, "second")), smart);
-    }
-    document.querySelector("button").onclick = start;
-    start();
-  </script>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>good-until · Live comparison</title>
+    <meta
+      name="description"
+      content="Compare polling with good-until in a live, 20-second experiment. See exactly when each approach writes to the page."
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="wrap row">
+        <a class="brand" href="https://github.com/TomassSaulite/good-until">
+          <svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true">
+            <rect width="36" height="36" rx="8" fill="#122c2e" />
+            <g
+              stroke="#98f1cf"
+              stroke-width="2.6"
+              fill="none"
+              stroke-linecap="round"
+            >
+              <circle cx="18" cy="18" r="11.5" />
+              <path d="M18 11v7l5 3" />
+            </g>
+          </svg>
+          good-until
+        </a>
+        <a href="https://github.com/TomassSaulite/good-until#quick-start"
+          >Quick start</a
+        >
+      </div>
+    </header>
+    <main class="wrap">
+      <h1>Same label, fewer writes</h1>
+      <p>
+        Watch two ways to show the age of a post. Each colored bar marks one
+        write to the label.
+      </p>
+      <noscript>Enable JavaScript to run the comparison.</noscript>
+      <section id="comparison" aria-label="Live comparison">
+        <div class="row controls">
+          <div class="options" role="group" aria-label="Label interval">
+            <span>Label changes every</span>
+            <button aria-pressed="false" data-step="2">2s</button>
+            <button aria-pressed="true" data-step="5">5s</button>
+            <button aria-pressed="false" data-step="10">10s</button>
+            <button aria-pressed="false" data-step="20">20s</button>
+          </div>
+          <div class="actions">
+            <span id="elapsed" role="timer">0s / 20s</span>
+            <button id="stop">Stop</button>
+            <button id="restart">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M3 4v6h6M3 10a9 9 0 1 1 1.7 8" />
+              </svg>
+              Restart
+            </button>
+          </div>
+        </div>
+        <div class="grid">
+          <article id="poll">
+            <h2>Polling every second</h2>
+            <div class="row result">
+              <strong>…</strong>
+              <span class="count"><b>0</b> <span>writes</span></span>
+            </div>
+            <div class="track" aria-hidden="true"></div>
+            <div class="scale row" aria-hidden="true">
+              <span>0s</span><span>5s</span><span>10s</span><span>15s</span
+              ><span>20s</span>
+            </div>
+          </article>
+          <article id="watch">
+            <h2>good-until</h2>
+            <div class="row result">
+              <strong>…</strong>
+              <span class="count"><b>0</b> <span>writes</span></span>
+            </div>
+            <div class="track" aria-hidden="true"></div>
+            <div class="scale row" aria-hidden="true">
+              <span>0s</span><span>5s</span><span>10s</span><span>15s</span
+              ><span>20s</span>
+            </div>
+          </article>
+        </div>
+        <div class="row summary">
+          <span id="savings"></span>
+          <span>Both counts include the first render.</span>
+        </div>
+      </section>
+      <section class="snippet">
+        <div class="row">
+          <h2>Try it in JavaScript</h2>
+          <button id="copy" aria-live="polite">Copy code</button>
+        </div>
+        <pre tabindex="0"><code></code></pre>
+      </section>
+      <footer>
+        <p>
+          <code>watch</code> checks future times to find the next change. The
+          counters measure only writes to the label.
+        </p>
+        <a href="https://www.npmjs.com/package/good-until">npm</a>
+      </footer>
+    </main>
+    <script type="module" src="demo.js"></script>
+  </body>
 </html>

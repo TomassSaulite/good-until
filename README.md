@@ -1,11 +1,27 @@
-# good-until
+[![good-until — A value and its refresh time. A shop is open at 16:30 and closes at 17:00.](https://raw.githubusercontent.com/TomassSaulite/good-until/main/docs/banner.svg)](https://tomasssaulite.github.io/good-until/)
 
-Show a shop's status and find out when the cached answer expires.
+[![CI](https://github.com/TomassSaulite/good-until/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/TomassSaulite/good-until/actions/workflows/ci.yml)
+[![npm version](https://img.shields.io/npm/v/good-until?color=cb3837)](https://www.npmjs.com/package/good-until)
+[![MIT license](https://img.shields.io/badge/license-MIT-12695c)](https://github.com/TomassSaulite/good-until/blob/main/LICENSE)
+![TypeScript declarations included](https://img.shields.io/badge/TypeScript-types_included-3178c6)
+
+**[Try the live demo ↗](https://tomasssaulite.github.io/good-until/)** · [Quick start](#quick-start) · [Live labels](#live-labels) · [Integrations](#integrations) · [API](#api) · [Contribute](#contributing)
+
+**good-until** tells you what a function returns now and when to check again.
+Use the same deadline to update a label, set an HTTP cache lifetime or expire a Redis key.
+
+[![Over 20 seconds, polling writes the label 21 times. With a five-second label interval, good-until writes it five times. Both show “20s ago”.](https://raw.githubusercontent.com/TomassSaulite/good-until/main/docs/comparison.png)](https://tomasssaulite.github.io/good-until/)
+
+## Quick start
+
+Install [good-until](https://www.npmjs.com/package/good-until) with npm.
+The core ships as ESM with TypeScript declarations and zero runtime dependencies.
 
 ```sh
 npm install good-until
 ```
 
+A shop opens at 09:00 and closes at 17:00 UTC. At 16:30, how long can you cache its status?
 Save this as `shop.mjs` and run `node shop.mjs`.
 
 ```js
@@ -15,26 +31,123 @@ const opens = new Date("2026-12-28T09:00:00Z");
 const closes = new Date("2026-12-28T17:00:00Z");
 const at = new Date("2026-12-28T16:30:00Z");
 
-const label = (now) =>
-  now.isBefore(opens)
-    ? "Closed"
-    : now.isBefore(closes)
-      ? "Open until 17:00"
-      : "Closed";
-
+const label = (now) => (now.isBetween(opens, closes) ? "Open" : "Closed");
 const status = goodUntil(label, { at });
-console.log(status.value); // Open until 17:00
-console.log(status.until?.toISOString()); // 2026-12-28T17:00:00.000Z
-console.log(maxAge(status, { at, cap: 3600 })); // 1800
+
+console.log(status.value);
+console.log(status.until?.toISOString());
+console.log(maxAge(status, { at, cap: 3600 }));
 ```
 
-Omit `at` for live time. This example uses one fixed day in UTC.
+```text
+Open
+2026-12-28T17:00:00.000Z
+1800
+```
 
-**The promise** is that `until` is never later than the next change. It may be earlier, costing an extra refresh. A null deadline means no further change from time alone. This assumes a synchronous, deterministic function using only the supplied clock and fixed data, with time moving forward. Recompute when inputs or the system clock change. Never read the real clock, use randomness or perform side effects inside the function. In Node with `NODE_ENV=development`, a best-effort source check warns about direct Date.now() and zero-argument new Date() calls. It can miss indirect calls or flag comments.
+The cache can keep **“Open” for 1,800 seconds**. Try changing `at` to see how the same
+function handles both ends of this one-day schedule. Omit `at` to use the live clock.
 
-## React
+| Time (UTC) | `value` | `until` | `maxAge` with a one-hour cap |
+| --- | --- | --- | ---: |
+| 08:45 | Closed | 09:00 | 900 s |
+| 16:30 | Open | 17:00 | 1,800 s |
+| 17:00 | Closed | `null` | 3,600 s |
 
-In a React 18 or 19 app, import the hook from `good-until/react`. React is an optional peer dependency. Core imports work without it.
+**What the deadline means.** With fixed inputs and time moving forward, `until` falls
+at or before the next change. An early deadline costs an extra check. A `null`
+deadline means time alone can no longer change the answer.
+
+Use a synchronous, deterministic callback. Read time through the supplied `now` object.
+Keep side effects, randomness and real clock reads outside the callback. Recompute
+when inputs change or the system clock resets.
+
+## Live labels
+
+In the [live demo](https://tomasssaulite.github.io/good-until/), change the label interval
+and watch the two timelines. Each tall bar represents a write to the label. With the
+five-second setting, `watch` emits at 0, 5, 10, 15 and 20 seconds.
+
+```js
+import { watch } from "good-until";
+
+const posted = Date.now();
+const stop = watch(
+  (now) => {
+    const age = now.since(posted, "second");
+    return Math.floor(age / 5) * 5 + "s ago";
+  },
+  (label) => console.log(label),
+);
+
+// Call stop() to unsubscribe.
+```
+
+`watch(fn, onChange, options?)` delivers the first value immediately and emits again
+only when the value changes. It keeps at most one timer and splits long waits.
+Timers can run late after sleep or browser throttling. On waking, the watcher reads
+the clock again. Restart it to handle a clock reset immediately.
+
+## API
+
+`goodUntil(fn, options?)` returns `{ value, until: Date | null }`. Each method on
+`now` records when its own answer could change. Supply a `Date` or integer epoch
+milliseconds for each timestamp.
+
+| Clock method | Result |
+| --- | --- |
+| `now.isBefore(t)` | True strictly before `t` |
+| `now.isAfter(t)` | True starting at `t + 1 ms` |
+| `now.isBetween(start, end)` | Includes the start and excludes the end |
+| `now.since(t, unit)`, `now.until(t, unit)` | Elapsed or remaining units rounded down, including negatives |
+| `now.date(zone)` | Local ISO calendar date, e.g. `2026-12-28` |
+| `now.hour(zone)` | Local hour from 0 to 23 |
+| `now.weekday(zone)` | Sunday 0 through Saturday 6 |
+
+Duration units are `millisecond`, `second`, `minute`, `hour`, `day` and `week`.
+Plural forms work too. A duration of one day is always 24 hours. To track the
+local date in Riga across daylight saving changes, use `now.date("Europe/Riga")`.
+
+Calendar methods require an explicit zone and runtime `Intl` time-zone data
+with `longOffset` support. The search assumes at most one offset transition
+per local day.
+
+| Option | Default | When to change it |
+| --- | --- | --- |
+| `at` | Current time | Fix a snapshot for tests or hydration. Omit for `watch`. |
+| `maxSkips` | `100` | Set to `0` to avoid extra calls for expensive functions. |
+| `equals` | `Object.is` | Compare all observable fields when returning fresh objects. |
+
+<details>
+<summary>How can five clock ticks produce one label update?</summary>
+
+The demo reads whole seconds but rounds the label down to multiples of five.
+At 0 seconds, `goodUntil` tries the callback at 1 second. The text is still
+`0s ago`, so it checks 2, 3 and 4 seconds. At 5 seconds the result finally
+differs. The watcher can sleep until then.
+
+This trades work up front for fewer updates. The default budget allows 100
+extra calls. If the budget runs out, the next possible boundary becomes the
+deadline. For objects like `{ label }`, pass `equals: (a, b) => a.label === b.label`
+if the label is the only field consumers observe.
+
+</details>
+
+## Integrations
+
+Import only the entry points you need. Frameworks and ESLint are optional peers.
+
+| Use case | Import from | Main export |
+| --- | --- | --- |
+| [React 18 or 19](#react) | `good-until/react` | `useGoodUntil` returns the value |
+| [Vue 3.3+](#vue) | `good-until/vue` | `useGoodUntil` returns a computed ref |
+| [Svelte 5](#svelte) | `good-until/svelte` | `goodUntilStore` returns a readable store |
+| [HTTP caching](#caching) | `good-until` | `maxAge` returns whole seconds |
+| [Next.js](#nextjs) | `good-until/next` | `jsonResponse`, `cacheHeaders` |
+| [Redis 6.2+](#redis) | `good-until/redis` | `setUntil`, `redisCommand` |
+| [ESLint 9 or 10](#eslint) | `good-until/eslint` | Plugin with `no-real-time` |
+
+### React
 
 ```jsx
 "use client";
@@ -48,13 +161,12 @@ export function PostedAgo({ postedAt, serverTime }) {
 }
 ```
 
-Pass epoch milliseconds for `postedAt`. For server rendering, pass the same `serverTime` timestamp to the server and hydrating client. The hook switches to live time after mount. Omit it for client-only rendering.
+Inline functions work. Changing a prop recalculates the label during render.
+Each mounted hook keeps one timer for a finite deadline and cleans it up on
+unmount. An early deadline can cause an extra render. Object identity may change
+between renders.
 
-`useGoodUntil(fn, options?)` returns the value directly. Inline functions are fine. Changing props recalculates the label during render. The hook schedules one timer per mounted instance with a finite deadline and cleans it up on unmount. The core `maxSkips` and `equals` options control lookahead. A conservative deadline can cause an extra render, and object identity is not preserved across renders.
-
-## Vue
-
-In Vue 3.3+, call `useGoodUntil` during component setup. It returns a read-only computed ref. The template unwraps it automatically.
+### Vue
 
 ```vue
 <script setup>
@@ -71,11 +183,11 @@ const minutes = useGoodUntil((now) => now.since(props.postedAt, "minute"), {
 </template>
 ```
 
-Read reactive props or refs inside the callback so Vue can reschedule when they change. Unmounting clears the timer.
+Call the hook during setup. Read reactive props or refs inside the callback so
+Vue can reschedule when they change. The template unwraps the read-only computed
+ref, and unmounting clears the timer.
 
-## Svelte
-
-In Svelte 5, `goodUntilStore` returns a readable store. Use `$derived` to replace the store when a prop changes. Capture the prop inside the derived expression so that each callback uses a fixed timestamp.
+### Svelte
 
 ```svelte
 <script>
@@ -91,62 +203,50 @@ In Svelte 5, `goodUntilStore` returns a readable store. Use `$derived` to replac
 <span>{$minutes} min ago</span>
 ```
 
-Subscribers share one browser timer. The last unsubscribe stops it. Outside a component, call the function returned by `store.subscribe(callback)` to unsubscribe.
+`$derived` creates a new store when a prop changes. Each callback captures a
+fixed timestamp. Subscribers share one browser timer. The last unsubscribe stops it.
+Outside a component, call the function returned by `store.subscribe(callback)`.
 
-Both adapters accept `maxSkips`, `equals` and an optional initial `at`. Use epoch milliseconds for the examples. For SSR, pass the same server timestamp to both renders. The client switches to live time after mount (Vue) or the first subscription microtask (Svelte). No timers run during server rendering. Frameworks are optional peers, so install only the framework you use.
+<details>
+<summary>Server rendering and hydration in all three frameworks</summary>
 
-## Live labels
+Pass epoch milliseconds for `postedAt`. For hydration, use the same `serverTime`
+as the initial `at` option on the server and the first client render. React and Vue switch to live time
+after mount. Svelte switches in a microtask after the first subscription.
+No timers run on the server. For client-only rendering, omit `serverTime`.
+All three adapters also accept `maxSkips` and `equals`.
 
-```js
-import { watch } from "good-until";
-
-const posted = Date.now();
-const stop = watch(
-  (now) => now.since(posted, "minute") + " minutes ago",
-  (value) => {
-    document.querySelector("#age").textContent = value;
-  },
-);
-// Call stop() when the element is removed.
-```
-
-`watch(fn, onChange, { maxSkips, equals })` emits the initial value immediately and then only changed values. It keeps at most one timer, splits long waits and reads the real clock on waking. Timers may run late during sleep or browser throttling. Restart the watcher to handle a clock reset immediately.
-
-## Clock and options
-
-`goodUntil(fn, { at, maxSkips, equals })` returns `{ value, until: Date | null }`. All times are Dates or integer epoch milliseconds. Each method records the next possible change to its answer.
-
-| Method                         | Answer                                                       |
-| ------------------------------ | ------------------------------------------------------------ |
-| isBefore(t), isAfter(t)        | Strict comparisons. After becomes true at t + 1 ms.          |
-| isBetween(start, end)          | Includes start, excludes end.                                |
-| since(t, unit), until(t, unit) | Floor of elapsed or remaining duration, including negatives. |
-| date(zone)                     | Local ISO calendar date, e.g. 2026-12-28                     |
-| hour(zone)                     | Local hour, 0 to 23                                          |
-| weekday(zone)                  | Sunday 0 through Saturday 6                                  |
-
-Units are millisecond, second, minute, hour, day and week, singular or plural. A day here is always 24 hours. Calendar methods require an explicit zone such as `Europe/Riga` and use the runtime's Intl time-zone data. The boundary search assumes at most one offset transition in a local day. Use modern browsers or Node with full Intl and longOffset support. ESM only, with TypeScript declarations and zero runtime dependencies.
-
-At the earliest boundary the library tries the function again. If the result still equals the initial value it continues, up to 100 extra calls by default. Set `maxSkips: 0` for expensive functions. The default comparison is Object.is. For fresh objects pass an equivalence function such as `equals: (a, b) => a.label === b.label` covering all observable fields. Skipping reduces updates but can do the same computation up front.
+</details>
 
 ## Caching
 
-`maxAge(result, { at, cap })` returns remaining whole seconds rounded down, clamped to zero and limited by an optional cap in seconds. It defaults to the current time. A null deadline without a cap returns Infinity. Always set a finite cap for HTTP.
+`maxAge(result, { at, cap })` rounds the remaining lifetime down to whole seconds,
+with a minimum of zero. It defaults to the current time. A `null` deadline without
+a cap returns `Infinity`. **Always set a finite cap for HTTP.**
+
+Reuse the shop's `label` function with the live clock in a request handler.
 
 ```js
 const seconds = maxAge(goodUntil(label), { cap: 3600 });
 response.setHeader("Cache-Control", "public, max-age=" + seconds);
 ```
 
-Only share public responses. To spread simultaneous expirations, subtract a small random number of seconds and clamp at zero. For hydration, pass the server's epoch milliseconds as `at` on the first client render, then start a live watcher.
+Share only public responses. Invalidate the cached result if other inputs change.
+To spread simultaneous expirations, subtract a small random number of seconds
+outside the callback and clamp the result to zero.
 
-## Next.js
+Both the Next.js and Redis helpers accept a nonnegative integer `cap` in seconds.
+They default to 3,600 seconds, even for a value that never changes.
 
-Return a JSON response from a dynamic App Router Route Handler. For example, in `app/api/shop/route.js`:
+### Next.js
+
+Return a JSON response from a dynamic App Router handler in `app/api/shop/route.js`.
 
 ```js
 import { goodUntil } from "good-until";
 import { jsonResponse } from "good-until/next";
+
+export const dynamic = "force-dynamic";
 
 export function GET() {
   const closes = new Date("2026-12-28T17:00:00Z");
@@ -155,13 +255,22 @@ export function GET() {
 }
 ```
 
-`jsonResponse` returns a Web Response with the value as JSON. For custom responses or Pages API routes, use `cacheHeaders(result, options)` to get a plain object containing Cache-Control. The default is private browser caching. Only set `shared: true` for public data common to all visitors. This sets s-maxage for shared caches and max-age=0 for browsers. Less than one whole second remaining produces no-store.
+`jsonResponse` serializes the value. For custom responses or Pages API routes,
+`cacheHeaders(result, options)` returns a plain object containing `Cache-Control`.
 
-These helpers control HTTP freshness only. Keep the route dynamic, avoid additional stale caching layers and verify headers on your hosting platform. They do not configure Next.js ISR, the Data Cache or client navigation caches.
+| Policy | Effect |
+| --- | --- |
+| Default | Private browser caching |
+| `shared: true` | Sets `s-maxage` for shared caches and `max-age=0` for browsers. Use only for public data common to all visitors. |
+| Less than one second left | `no-store` in either mode |
 
-## Redis
+These helpers control HTTP freshness only. Keep the route dynamic, account for
+ISR, the Data Cache and navigation caches separately, and check the headers on
+your hosting platform.
 
-Use a connected node-redis client and Redis 6.2 or newer. Use a dedicated key for each distinct set of inputs.
+### Redis
+
+Use a connected node-redis client. Give each distinct set of inputs its own key.
 
 ```js
 import { goodUntil } from "good-until";
@@ -173,13 +282,19 @@ export async function cacheShop(client, shopId, closes) {
 }
 ```
 
-The default encoding is JSON. Parse hits with JSON.parse or supply a `serialize(value)` function returning a string. For other clients, `redisCommand(key, result, options)` returns a command array. SET uses PXAT with an absolute millisecond deadline so network delay does not extend it. Keep application and Redis clocks synchronized. An already expired result or zero cap issues DEL to remove the previous entry. `setUntil` returns true for SET and false for DEL after the command completes. Client errors propagate. Coordinate concurrent writers separately.
+- **Fresh** — `SET` uses `PXAT` with an absolute millisecond deadline, so network delay
+  cannot extend it. `setUntil` returns `true`.
+- **Expired or zero cap** — `DEL` removes any previous entry. `setUntil` returns `false`.
+- **Other clients** — `redisCommand(key, result, options)` returns the command array.
 
-Both integrations use a nonnegative integer `cap` in seconds, defaulting to 3600 even when the value never changes. Compute results with the live clock, and invalidate cached data when non-time inputs change.
+Parse hits with `JSON.parse` or provide a `serialize(value)` function that returns
+a string. Keep Redis and application clocks synchronized. Client errors propagate.
+Coordinate concurrent writers separately.
 
 ## ESLint
 
-With ESLint 9 or 10, add the plugin to your flat config in `eslint.config.mjs`. Install ESLint as a dev dependency if needed. The plugin ships with good-until.
+Add the bundled plugin to a flat config in `eslint.config.mjs`.
+Install ESLint as a dev dependency if needed.
 
 ```js
 import goodUntil from "good-until/eslint";
@@ -192,7 +307,7 @@ export default [
 ];
 ```
 
-The rule reports each direct `Date.now()` or zero-argument `new Date()` inside a tracked callback. Both bypass the supplied clock, which can make a cached answer outlive its actual deadline.
+The rule flags direct clock reads that bypass `now` and can invalidate a deadline.
 
 ```js
 import { goodUntil } from "good-until";
@@ -203,12 +318,40 @@ goodUntil(() => new Date() < closes); // error
 goodUntil((now) => now.isBefore(closes)); // OK
 ```
 
-It recognizes named and namespace ESM imports from good-until and its React, Vue and Svelte entry points, including aliased imports. It checks the first argument of goodUntil, watch, useGoodUntil and goodUntilStore. It also recognizes an unbound global goodUntil. Inline functions and directly referenced local function declarations or function initializers are supported. For TypeScript, enable the rule alongside your existing TypeScript parser.
+<details>
+<summary>Rule coverage and development warnings</summary>
 
-The check is lexical. It includes nested function bodies, skips shadowed Date bindings, and does not follow helper calls, imported callbacks or aliases of Date.now. There is no automatic fix because the correct tracked operation depends on the label.
+The rule checks the first argument of `goodUntil`, `watch`, `useGoodUntil` and
+`goodUntilStore`. It recognizes named, aliased and namespace ESM imports from
+the core and framework entry points, plus an unbound global `goodUntil`.
+Use your existing TypeScript parser for TypeScript files.
+
+It checks inline callbacks, directly referenced local function declarations and
+function initializers, including nested bodies. It skips shadowed `Date` bindings
+and cannot follow helper calls, imported callbacks or aliases of `Date.now`.
+There is no automatic fix because the right clock method depends on the label.
+
+In Node with `NODE_ENV=development`, a separate source check warns about direct
+`Date.now()` and zero-argument `new Date()` calls. It can miss indirect calls or
+flag comments.
+
+</details>
 
 ## Development
 
-Run `npm ci`, `npm run build` and `npm test`. Serve the repository root with a static HTTP server and open `/demo/` to compare update counts. The browser test runs with `node browser.mjs` using Edge locally or Chrome in CI.
+Use Node 24 and run `npm ci`, `npm run build` and `npm test`. CI tests Node 22 and 24.
+The suite checks 2,000 generated programs against a millisecond-by-millisecond
+reference and exercises time-zone transitions, adapters and cache boundaries.
 
-MIT
+Run `npm run demo` and visit the [local comparison](http://127.0.0.1:8000).
+For offline use, run `npm run build:demo` and open `site/index.html`.
+
+## Contributing
+
+Found an unexpected deadline? [Report a small example](https://github.com/TomassSaulite/good-until/issues/new?template=deadline.yml)
+with a fixed timestamp. The [contribution guide](https://github.com/TomassSaulite/good-until/blob/main/CONTRIBUTING.md)
+maps each feature to its source and tests.
+
+## License
+
+[MIT](https://github.com/TomassSaulite/good-until/blob/main/LICENSE) © 2026 TomassSaulite
